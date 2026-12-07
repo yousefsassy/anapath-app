@@ -10,6 +10,7 @@ permissions:
 
 jobs:
   backend:
+    timeout-minutes: 8
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -44,7 +45,8 @@ jobs:
             -c "CREATE DATABASE anapath OWNER anapath_app"
           PGPASSWORD=ci-only-app psql -v ON_ERROR_STOP=1 -h localhost -U anapath_app -d anapath -f src/db/schema.sql
       - run: npm run db:role:check
-      - run: npm test
+      # --test-force-exit: a failing teardown must report an error instead of hanging the job.
+      - run: node --test --test-force-exit --test-timeout=60000 tests/*.test.js
 
   frontend:
     runs-on: ubuntu-latest
