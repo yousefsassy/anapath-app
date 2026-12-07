@@ -38,3 +38,8 @@ Thumbs.db
 # Local overrides
 *.local
 *.tmp
+
+# Local assistant tooling and Python caches
+.claude/
+.opencode/
+__pycache__/

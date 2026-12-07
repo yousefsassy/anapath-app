@@ -1,6 +1,68 @@
-# Anapath
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img src="docs/assets/banner-light.svg" width="100%" alt="Anapath: pathology workflow platform with row-level security">
+</picture>
 
-Anapath is a doctor-facing anatomopathology web application for managing patients, registering pathology exams, writing structured reports, validating them, printing/exporting them, and reusing the lab's past validated cases as a clinical reference archive.
+[![CI](https://github.com/yousefsassy/anapath-app/actions/workflows/ci.yml/badge.svg)](https://github.com/yousefsassy/anapath-app/actions/workflows/ci.yml)
+[![Dependency audit](https://github.com/yousefsassy/anapath-app/actions/workflows/security-sca.yml/badge.svg)](https://github.com/yousefsassy/anapath-app/actions/workflows/security-sca.yml)
+
+**[Architecture](#architecture) · [Features](#what-the-app-does-today) · [API](#api-overview) · [Run it](#run-and-test-locally) · [Limitations](#voluntary-limitations)**
+
+Anapath is a doctor-facing web application for an anatomopathology laboratory: patients, exam registration, structured reports, validation and locking, PDF export, and search over past validated cases.
+
+**Why it exists:** a pathologist's daily work is a chain (patient, specimen, report, validation, archive) where a lost or silently edited report matters. The design therefore puts traceability and laboratory data isolation in the database, not only in the interface.
+
+**My role:** sole author.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["React + TypeScript SPA<br/>(Vite)"] -- "same-origin REST<br/>session cookie" --> MW
+    subgraph API["Express API"]
+        MW["Auth · rate limits<br/>request validation"] --> CTX["DB policy context<br/>(laboratory from session)"] --> C["Controllers"] --> Q["Parameterized SQL<br/>(pg)"]
+    end
+    Q --> DB[("PostgreSQL<br/>row-level security<br/>full-text search")]
+    C --> LOG["Audit events<br/>report revisions"] --> DB
+```
+
+### Data model
+
+```mermaid
+erDiagram
+    laboratories ||--o{ users : has
+    users ||--o{ user_sessions : opens
+    laboratories ||--o{ patients : owns
+    patients ||--o{ exams : has
+    exams ||--|| reports : produces
+    reports ||--o{ report_revisions : keeps
+    laboratories ||--o{ report_templates : owns
+    laboratories ||--o{ audit_events : records
+```
+
+### Security design
+
+- Server-side sessions in an HTTP cookie; the browser never chooses its laboratory.
+- Row-level security policies on seven lab-scoped tables, on top of lab-scoped queries.
+- Request validation on API inputs and rate limits on login and search routes.
+- Audit events and report revision snapshots for traceability.
+- Regression tests for authentication, validation and auditing, plus scheduled dependency audits.
+- CI proves isolation with an ordinary database role ([`rlsIsolation.sql`](anapath-back/scripts/rlsIsolation.sql)). The API test suite itself currently runs with a superuser, which bypasses row-level security.
+
+## API overview
+
+All routes except health and login require a session. Responses use `{ success, message?, data }`.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/login` · `GET /auth/session` · `POST /auth/logout` |
+| Patients | `GET, POST /patients` · `GET /patients/search` · `GET, PUT /patients/:id` · `GET /patients/:id/exams` |
+| Exams | `GET, POST /exams` · `GET /exams/stats` · `GET, PUT /exams/:id` |
+| Reports | `GET, PUT /reports/:examId` · `GET /reports/:examId/revisions[/:revisionId]` · `POST .../restore` |
+| Templates | `GET, POST /report-templates` · `PUT, DELETE /report-templates/:id` |
+| Case archive | `GET /case-archive/search` · `GET /case-archive/:id/preview` |
+
+Configuration is documented in [`anapath-back/.env.example`](anapath-back/.env.example) and [`anapath-front/.env.example`](anapath-front/.env.example). Backend details: [`anapath-back/README.md`](anapath-back/README.md).
 
 ## Who the app is for
 
@@ -235,35 +297,6 @@ Recent stabilization work focused on safety rather than new product scope:
 - dependency audit scripts and frontend CSP compatibility checks
 - archive query profiling with realistic completed-case fixtures and `EXPLAIN ANALYZE`
 
-## Architecture at a glance
-
-### Frontend
-- React + Vite + TypeScript
-- React Router for navigation
-- service-based API layer
-- cookie-backed auth session via same-origin requests
-- localStorage only for print settings and lab settings
-
-### Backend
-- Express
-- PostgreSQL with plain SQL through `pg`
-- one main SQL access file: `anapath-back/src/db/queries.js`
-- API envelope: `{ success, message?, data }`
-- request-scoped DB policy context for tenant isolation
-- forced PostgreSQL RLS on lab-scoped data tables
-- append-only audit events and backend-only report revision snapshots
-
-### Data model
-- one patient -> many exams
-- one exam -> one report
-- report templates are standalone
-
-### Laboratory scoping
-- the backend derives the current laboratory from the authenticated server session
-- application queries remain lab-scoped
-- PostgreSQL RLS now adds DB-side tenant defense-in-depth on lab-scoped tables
-- this is still a single-doctor/admin workflow, not a broad enterprise tenant administration product
-
 ## Run and test locally
 
 ### Prerequisites
@@ -326,11 +359,3 @@ Current deliberate limitations include:
 - rate limiting remains process-local/in-memory
 - CSP is prepared for serving-layer `Report-Only`, but not yet enforceable because the current PDF export dependency path still fails strict CSP compatibility checks
 
-## Where to read what
-
-- `README.md` at repo root: mixed product + app overview
-- `CLAUDE.md` at repo root: technical source of truth for the whole project
-- `anapath-back/README.md`: backend-focused setup and API guide
-- `anapath-front/README.md`: frontend-focused setup and route guide
-- `anapath-back/CLAUDE.md`: backend companion notes
-- `anapath-front/CLAUDE.md`: frontend companion notes
