@@ -212,7 +212,7 @@ ReportTemplate                    standalone — not linked to patient or exam
 - `Exam` includes optional `patient_first_name?`, `patient_last_name?` (populated by `GET /api/exams` LEFT JOIN)
 - `Exam.urgent: boolean` — present in DB schema, accepted on create/update, affects list ordering
 - `PrintSettings` — `{ sectionSpacing, labelStyle, conclusionStyle, fontSize }` + `defaultPrintSettings`
-- `LabSettings` — `{ doctorName, doctorTitle, doctorPhone, doctorEmail, labName, labAddress, labPhone }` + `defaultLabSettings` (pre-filled with real lab identity — app works without any manual configuration)
+- `LabSettings` — `{ doctorName, doctorTitle, doctorPhone, doctorEmail, labName, labAddress, labPhone }` + `defaultLabSettings` (placeholder values; enter the real lab identity on the Settings page)
 
 ### Shared Components
 - `StatusBadge` — renders colored badge from DB status value
@@ -301,7 +301,7 @@ ReportTemplate                    standalone — not linked to patient or exam
 - `SettingsPage` at `/settings` (4th item in sidebar)
 - Fields: doctorName, doctorTitle (multiline), doctorPhone, doctorEmail, labName, labAddress (multiline), labPhone
 - Persisted in localStorage (`anapath_lab_settings`) — not backed by DB/API
-- Default values = real lab identity, so app works immediately without configuration
+- Default values are placeholders; set the real lab identity once on the Settings page
 - `ExamPrintPage` loads these at mount and injects them into the text fallback header and signature footer
 - Includes explanatory note: if `/entete-compte-rendu.png` is present, it overrides the text fallback
 
@@ -313,7 +313,7 @@ ReportTemplate                    standalone — not linked to patient or exam
 - **No RBAC** — single doctor/admin workflow only
 - **No pagination** — all lists load in full; deferred until data volume requires it
 - **PDF is client-side only** — `html2pdf.js` in the browser. No server-side rendering, no cryptographic/official signature on the document.
-- **Lab settings are localStorage-only** — not synced across devices. If localStorage is cleared, settings reset to defaults (which are the real lab defaults).
+- **Lab settings are localStorage-only** — not synced across devices. If localStorage is cleared, settings reset to defaults (placeholders).
 - **No report audit trail** — reopen works but leaves no trace beyond `updated_at` timestamps. No version history, no recovery of overwritten text.
 - **No CIN field on patients** — requires schema migration; deferred
 - **No URL-based filter persistence** — Accueil filters reset on page reload; deferred
