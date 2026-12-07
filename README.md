@@ -47,6 +47,7 @@ erDiagram
 - Request validation on API inputs and rate limits on login and search routes.
 - Audit events and report revision snapshots for traceability.
 - Regression tests for authentication, validation and auditing, plus scheduled dependency audits.
+- CI proves isolation with an ordinary database role ([`rlsIsolation.sql`](anapath-back/scripts/rlsIsolation.sql)). The API test suite itself currently runs with a superuser, which bypasses row-level security.
 
 ## API overview
 
