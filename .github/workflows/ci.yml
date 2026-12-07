@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only-superuser
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: anapath_app
+      DB_PASSWORD: ci-only-app
+      DB_NAME: anapath
+    defaults:
+      run:
+        working-directory: anapath-back
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: anapath-back/package-lock.json
+      - run: npm ci
+      # Row-level security does not apply to superusers, so test with an ordinary role.
+      - name: Create application role and schema
+        run: |
+          PGPASSWORD=ci-only-superuser psql -v ON_ERROR_STOP=1 -h localhost -U postgres \
+            -c "CREATE ROLE anapath_app LOGIN PASSWORD 'ci-only-app'" \
+            -c "CREATE DATABASE anapath OWNER anapath_app"
+          PGPASSWORD=ci-only-app psql -v ON_ERROR_STOP=1 -h localhost -U anapath_app -d anapath -f src/db/schema.sql
+      - run: npm run db:role:check
+      - run: npm test
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: anapath-front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: anapath-front/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build

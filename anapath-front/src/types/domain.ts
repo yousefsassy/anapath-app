@@ -208,11 +208,11 @@ export interface ExamStats {
 }
 
 export const defaultLabSettings: LabSettings = {
-  doctorName: 'DOCTEUR SAMIA HANNACHI SASSI',
-  doctorTitle: 'Ancienne Assistante Hospitalo-Universitaire\nInstitut Salah Azaiez',
-  doctorPhone: '(+216) 98 315 221 - (+216) 24 315 221',
-  doctorEmail: 'anapath.labo@gmail.com',
+  doctorName: 'DOCTEUR PRÉNOM NOM',
+  doctorTitle: 'Spécialiste en anatomie et cytologie pathologiques',
+  doctorPhone: '(+216) 00 000 000',
+  doctorEmail: 'docteur@example.com',
   labName: "LABORATOIRE D'ANATOMIE ET CYTOLOGIE PATHOLOGIQUES",
-  labAddress: 'Immeuble Nour City, Bloc A, 2ème étage Appt. A2-1,\nCentre Urbain Nord, 1003 Tunis',
-  labPhone: '(+216) 36 28 28 61',
+  labAddress: 'Adresse du laboratoire',
+  labPhone: '(+216) 00 000 000',
 }
