@@ -37,16 +37,21 @@ jobs:
           cache: npm
           cache-dependency-path: anapath-back/package-lock.json
       - run: npm ci
-      # Row-level security does not apply to superusers, so test with an ordinary role.
       - name: Create application role and schema
         run: |
-          PGPASSWORD=ci-only-superuser psql -v ON_ERROR_STOP=1 -h localhost -U postgres \
-            -c "CREATE ROLE anapath_app LOGIN PASSWORD 'ci-only-app'" \
-            -c "CREATE DATABASE anapath OWNER anapath_app"
+          PGPASSWORD=ci-only-superuser psql -v ON_ERROR_STOP=1 -h localhost -U postgres             -c "CREATE ROLE anapath_app LOGIN PASSWORD 'ci-only-app'"             -c "CREATE DATABASE anapath OWNER anapath_app"
           PGPASSWORD=ci-only-app psql -v ON_ERROR_STOP=1 -h localhost -U anapath_app -d anapath -f src/db/schema.sql
+      # Row-level security does not apply to superusers, so isolation is checked with the ordinary role.
       - run: npm run db:role:check
+      - run: npm run db:rls:check
+      - name: Laboratory isolation
+        run: PGPASSWORD=ci-only-app psql -v ON_ERROR_STOP=1 -h localhost -U anapath_app -d anapath -f scripts/rlsIsolation.sql
+      # The test fixtures write rows without a laboratory context, so the suite needs a role that bypasses RLS.
       # --test-force-exit: a failing teardown must report an error instead of hanging the job.
-      - run: node --test --test-force-exit --test-timeout=60000 tests/*.test.js
+      - run: node --test --test-concurrency=1 --test-force-exit --test-timeout=60000 tests/*.test.js
+        env:
+          DB_USER: postgres
+          DB_PASSWORD: ci-only-superuser
 
   frontend:
     runs-on: ubuntu-latest
